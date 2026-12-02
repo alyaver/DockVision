@@ -57,7 +57,7 @@ jobs:
   deploy:
     needs: validate
     if: >-
-      github.repository == 'alyaver/DockVision' &&
+      github.repository == 'Robot-Ray/DockVision' &&
       github.ref == 'refs/heads/main' &&
       github.event_name != 'pull_request' &&
       vars.AZURE_STAGING_DEPLOY_ENABLED == 'true'

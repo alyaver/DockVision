@@ -113,13 +113,13 @@ they are skipped in this workflow. No VM or staging database is used by CI.
 
 Deployment is **off by default**. The deploy job requires all of:
 
-- Repository `alyaver/DockVision`, branch `main`, and a non-PR event.
+- Repository `Robot-Ray/DockVision`, branch `main`, and a non-PR event.
 - Repository Actions variable `AZURE_STAGING_DEPLOY_ENABLED` set to exactly `true`.
 - Environment `azure-staging`; configure required reviewers, prevent self-review,
   and restrict deployment branches to `main` **before enabling deployment**.
 - Environment secrets `AZURE_CLIENT_ID`, `AZURE_TENANT_ID`, and
   `AZURE_SUBSCRIPTION_ID`, with an Azure OIDC federated identity subject
-  `repo:alyaver/DockVision:environment:azure-staging`. Scope the deployment role to
+  `repo:Robot-Ray/DockVision:environment:azure-staging`. Scope the deployment role to
   the existing app rather than subscription-wide administration. No publish-profile
   credential or application/database password belongs in the workflow or artifact.
 
