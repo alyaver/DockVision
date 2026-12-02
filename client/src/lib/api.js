@@ -1,4 +1,4 @@
-const API_BASE = import.meta.env.VITE_API_BASE_URL || "http://localhost:5000";
+const API_BASE = import.meta.env.VITE_API_BASE_URL || "";
 
 // Normalize backend failures into a single thrown Error so pages can stay
 // focused on UX instead of repeating response parsing and fallback logic.

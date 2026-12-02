@@ -2,6 +2,16 @@
 
 ## Scope and entry points
 
+**Restricted cloud staging:** `server/cloud/index.js` does not use local execution.
+After the separate staging-access gate, `/api/runs`, `/api/docker`,
+`/api/windows-vm`, and `/api/storage` return HTTP 503 with
+`{success:false, code:"EXECUTION_NOT_CONFIGURED", message, fieldErrors:[]}`.
+State-changing requests first require the configured same-origin `Origin` header.
+No task is accepted, no VM is started, and no cloud-local history is fabricated.
+This is not a readiness response and the client must not automatically retry it.
+Local startup and the admission contract below remain unchanged. See
+[Azure staging](azure-staging.md) for deployment scope and restrictions.
+
 `POST /api/runs/start` and the compatibility URLs `/api/runs/start2` and
 `/api/docker/start-smoke` delegate to the same service. All require the handbook
 request body, including explicit `executionMode: "builtin" | "custom"`.
@@ -55,8 +65,28 @@ tests exercise the real Windows fallback and preservation on replacement failure
 
 **Deployment constraint:** one backend process per physical shared directory.
 The queue is shared across service instances and aliases in that process, not
-across processes or directory aliases/symlinks. Multi-process deployment needs an
-interprocess lock. Ticket 5 must coordinate pointer/lifecycle writes with admission.
+across processes or directory aliases/symlinks. The local API composition root and
+standalone execution entry point now claim `.dockvision-execution-owner.json` in
+the real shared directory using exclusive creation before starting execution.
+Only one participating process may own that directory. This is a cooperative
+local-filesystem startup guard, not distributed locking or per-operation fencing.
+Direct adapter/store consumers and older processes do not participate.
+
+Ownership lasts until process exit, including after maintenance/listener close
+and failed startup after claiming. Exit cleanup removes only the unchanged record
+written by that process. A crash, forced kill, failed write, or cleanup failure
+may leave a record behind. Any existing record (including malformed/empty records)
+blocks startup. There is no PID/age-based takeover and no automatic stale removal.
+See [execution ownership](execution-ownership.md) for operator review and limits.
+Ticket 5 must still coordinate pointer/lifecycle writes with admission.
+
+For isolated verification and service packaging, `DOCKVISION_SHARED_ROOT` selects
+the same shared root for launch publication, readiness, history, and recovery.
+Set it before importing execution modules. `DOCKVISION_VM_ROOT` selects the local
+Compose configuration directory; `DOCKVISION_VM_OS_ROOT` selects its process-visible
+disk directory. Packaged Compose separately requires daemon-host bind sources and
+an explicit `DOCKVISION_VM_PROJECT`. These path settings do not migrate data or
+replace the cooperative ownership guard; repository-local defaults remain unchanged.
 
 ## State and readiness
 
@@ -172,7 +202,7 @@ Owned filesystem runs are requested to cancel first. Cleanup removes an owned ru
 only after its aggregate status is terminal. Ownerless legacy runs and runs owned
 by another account are preserved. Cleanup is retry-safe for completed run-folder
 removal and records a failed/pending job when a run has not reached a terminal
-state. Existing databases must apply `server/db/migration-001-account-deletion.sql`.
+state. Existing databases must apply the applicable numbered migrations in `server/db`.
 
 The current implementation does not provide distributed locking across multiple
 backend processes, and it does not prove guest process termination beyond the

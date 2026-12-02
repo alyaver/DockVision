@@ -5,6 +5,9 @@ require("dotenv").config({ path: require("node:path").join(__dirname, "..", ".en
 const { Client } = require("pg");
 const fs = require("node:fs");
 const path = require("node:path");
+const os = require("node:os");
+const { spawn } = require("node:child_process");
+const { once } = require("node:events");
 
 const enabled = process.env.DOCKVISION_POSTGRES_TEST === "1";
 const testOrSkip = enabled ? test : test.skip;
@@ -93,5 +96,70 @@ testOrSkip("PostgreSQL transactions roll back partial account changes", async (t
 
     const result = await client.query("SELECT name FROM users WHERE email = $1", ["rollback@example.com"]);
     assert.deepEqual(result.rows, [{ name: "Rollback User" }]);
+  });
+});
+
+testOrSkip("the local entry point starts on PORT with isolated storage and a disposable database", { timeout: 30000 }, async (t) => {
+  await withDisposableDatabase(t, async (client) => {
+    const sharedRoot = await fs.promises.mkdtemp(path.join(os.tmpdir(), "dockvision-startup-integration-"));
+    const child = spawn(process.execPath, [path.join(__dirname, "..", "index.js")], {
+      cwd: path.join(__dirname, ".."),
+      windowsHide: true,
+      stdio: ["ignore", "pipe", "pipe"],
+      env: {
+        ...process.env,
+        PORT: "0",
+        DB_NAME: client.connectionParameters.database,
+        DOCKVISION_SHARED_ROOT: sharedRoot,
+        EMAIL_HOST: "",
+      },
+    });
+    let output = "";
+    child.stderr.on("data", (data) => { output += data; });
+    try {
+      const base = await new Promise((resolve, reject) => {
+        const timer = setTimeout(() => reject(new Error(`Server startup timed out: ${output}`)), 10000);
+        child.once("error", (error) => { clearTimeout(timer); reject(error); });
+        child.once("exit", (code) => { clearTimeout(timer); reject(new Error(`Server exited (${code}): ${output}`)); });
+        child.stdout.on("data", (data) => {
+          output += data;
+          const match = output.match(/Backend running on http:\/\/localhost:(\d+)/);
+          if (match) {
+            clearTimeout(timer);
+            resolve(`http://127.0.0.1:${match[1]}`);
+          }
+        });
+      });
+      const health = await fetch(`${base}/api/health`);
+      assert.equal(health.status, 200);
+      assert.equal((await health.json()).success, true);
+      const registered = await fetch(`${base}/api/auth/register`, {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: "Startup Test", email: "startup@example.com", password: "ValidPass1!", confirmPassword: "ValidPass1!" }),
+      });
+      assert.equal(registered.status, 201);
+      await registered.json();
+      const cookie = registered.headers.get("set-cookie").split(";")[0];
+      const headers = { Cookie: cookie };
+      const profile = await fetch(`${base}/api/profile`, { headers });
+      assert.equal(profile.status, 200);
+      assert.equal((await profile.json()).user.email, "startup@example.com");
+      const history = await fetch(`${base}/api/runs`, { headers });
+      assert.equal(history.status, 200);
+      assert.deepEqual((await history.json()).runs, []);
+      // Invalid input must fail before Docker or guest readiness is consulted.
+      const rejected = await fetch(`${base}/api/runs/start`, {
+        method: "POST", headers: { ...headers, "Content-Type": "application/json" }, body: "{}",
+      });
+      assert.equal(rejected.status, 400);
+      assert.equal((await client.query("SELECT email FROM users")).rows[0].email, "startup@example.com");
+    } finally {
+      if (child.exitCode === null && child.signalCode === null) {
+        const exited = once(child, "exit");
+        child.kill();
+        await exited;
+      }
+      await fs.promises.rm(sharedRoot, { recursive: true, force: true });
+    }
   });
 });

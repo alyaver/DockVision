@@ -1,0 +1,32 @@
+# Validation package, not production onboarding. Never run next to the local API
+# against the same shared root. No ports or cloud credentials are exposed here.
+name: dockvision-execution
+services:
+  execution:
+    image: dockvision-execution:stage2-local
+    pull_policy: never
+    restart: "no"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    stop_grace_period: 30s
+    environment:
+      DOCKVISION_VM_PROJECT: ${DOCKVISION_VM_PROJECT:?Explicit VM project required}
+      DOCKVISION_VM_STORAGE_SOURCE: ${DOCKVISION_VM_STORAGE_SOURCE:?Existing VM disk directory required}
+      DOCKVISION_VM_SHARED_SOURCE: ${DOCKVISION_VM_SHARED_SOURCE:?Existing shared directory required}
+    volumes:
+      - type: bind
+        source: /var/run/docker.sock
+        target: /var/run/docker.sock
+        read_only: true
+      - type: bind
+        source: ${DOCKVISION_VM_SHARED_SOURCE}
+        target: /data/shared
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DOCKVISION_VM_STORAGE_SOURCE}
+        target: /data/os
+        read_only: true
+        bind:
+          create_host_path: false

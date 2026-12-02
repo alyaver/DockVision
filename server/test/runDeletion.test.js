@@ -242,7 +242,7 @@ test("run access deletion requires authentication and hides foreign runs", async
     readOwned: async () => null,
     cancelOwned: async () => null,
     cancelOwned2: async () => null,
-    resolveOwnedFile: async () => null,
+    getArtifact: async () => null,
   }));
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, "127.0.0.1", () => resolve(listening));

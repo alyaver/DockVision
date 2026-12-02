@@ -2,6 +2,7 @@ const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const path = require("node:path");
+const { execFileSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "..", "..");
 const sourcePath = path.join(root, "docs", "pywinauto-vm-notepad-demo", "vm-notepad-runner.py");
@@ -35,6 +36,34 @@ test("Compose pulls the published DockVision image without changing persistent m
   assert.match(compose, /pull_policy: always/);
   assert.match(compose, /- \.\/OS:\/storage/);
   assert.match(compose, /- \.\/shared:\/shared/);
+});
+
+test("software validation Compose preserves storage without requiring virtualization devices", () => {
+  const compose = normalizedText(path.join(root, "WindowsVm", "docker-compose.software.yml"));
+  assert.match(compose, /image: ghcr\.io\/alyaver\/dockvision-windows-base:0\.1\.0/);
+  assert.match(compose, /KVM: "N"/);
+  assert.match(compose, /NETWORK: "user"/);
+  assert.match(compose, /- \.\/OS:\/storage/);
+  assert.match(compose, /- \.\/shared:\/shared/);
+  assert.doesNotMatch(compose, /^\s*(devices|cap_add|privileged|build):/m);
+});
+
+test("VM Compose selection defaults safely and resolves overrides independently of cwd", () => {
+  const modulePath = path.join(root, "server", "lib", "windowsVm.js");
+  const readSelection = (value) => {
+    const env = { ...process.env };
+    delete env.DOCKVISION_VM_COMPOSE_FILE;
+    if (value !== undefined) env.DOCKVISION_VM_COMPOSE_FILE = value;
+    // Import only: never call status/start, which would touch live shared storage.
+    return execFileSync(process.execPath, [
+      "-e", "process.stdout.write(require(process.argv[1]).WINDOWS_VM_COMPOSE_PATH)", modulePath,
+    ], { env, cwd: path.dirname(root), encoding: "utf8" });
+  };
+  assert.equal(readSelection(), composePath);
+  assert.equal(readSelection(""), composePath);
+  assert.equal(readSelection("docker-compose.software.yml"),
+    path.join(root, "WindowsVm", "docker-compose.software.yml"));
+  assert.equal(readSelection(composePath), composePath);
 });
 
 test("custom image installs the automatic guest preparation bundle through OEM", () => {

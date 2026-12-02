@@ -4,7 +4,9 @@ const { randomBytes } = require("crypto");
 const { LaunchError } = require("./launchRequest");
 const { publishPointer } = require("./publishPointer");
 
-const DEFAULT_SHARED_ROOT = path.resolve(__dirname, "../../WindowsVm/shared");
+const DEFAULT_SHARED_ROOT = process.env.DOCKVISION_SHARED_ROOT
+  ? path.resolve(process.env.DOCKVISION_SHARED_ROOT)
+  : path.resolve(__dirname, "../../WindowsVm/shared");
 const terminal = new Set(["completed", "failed", "cancelled"]);
 
 function createLaunchStore({ sharedRoot = DEFAULT_SHARED_ROOT, io = fs } = {}) {

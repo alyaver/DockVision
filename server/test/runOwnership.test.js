@@ -6,6 +6,7 @@ const path = require("node:path");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const { createRequireAuthenticatedUser } = require("../middleware/requireAuthenticatedUser");
+const { createLocalArtifactAccess } = require("../execution/localArtifacts");
 const { createRunAccessRouter } = require("../routes/RunAccessRoutes");
 
 async function startServer(t, app) {
@@ -88,7 +89,7 @@ test("run access authentication does not intercept unrelated public routes", asy
     readOwned: async () => null,
     cancelOwned: async () => null,
     cancelOwned2: async () => null,
-    resolveOwnedFile: async () => null,
+    getArtifact: async () => null,
   }));
   app.post("/api/auth/register", (req, res) => {
     res.status(201).json({ success: true });
@@ -128,7 +129,7 @@ test("run access routes pass only the authenticated owner and hide foreign runs"
       return runId === ownRun.runId ? { ...ownRun, status: "cancelling" } : null;
     },
     cancelOwned2: async () => null,
-    resolveOwnedFile: async (runId, relativePath, ownerUserId) => {
+    getArtifact: async (runId, relativePath, ownerUserId) => {
       calls.push(["file", runId, relativePath, ownerUserId]);
       return null;
     },
@@ -175,7 +176,7 @@ test("run access deletion authorizes the selected run and forwards only exact co
     },
     cancelOwned: async () => null,
     cancelOwned2: async () => null,
-    resolveOwnedFile: async () => null,
+    getArtifact: async () => null,
     deleteRun: async (runId, confirmation) => {
       calls.push(["delete", runId, confirmation]);
       return confirmation === "CONFIRM"
@@ -234,10 +235,10 @@ test("task-plan downloads use the plan name while preserving owner enforcement",
     readOwned: async () => null,
     cancelOwned: async () => null,
     cancelOwned2: async () => null,
-    resolveOwnedFile: async (runId, relativePath, ownerUserId) =>
+    getArtifact: createLocalArtifactAccess(async (runId, relativePath, ownerUserId) =>
       runId === "run-download" && ownerUserId === 17 && relativePath === "uploaded-task-plan.json"
         ? taskPlanPath
-        : null,
+        : null),
   }));
   const base = await startServer(t, app);
 
@@ -282,7 +283,7 @@ test("two authenticated sessions receive separate history and cannot read each o
       runs.find((run) => run.runId === runId && run.ownerUserId === ownerUserId) || null,
     cancelOwned: async () => null,
     cancelOwned2: async () => null,
-    resolveOwnedFile: async () => null,
+    getArtifact: async () => null,
   }));
   const base = await startServer(t, app);
   const request = (url, token) => fetch(`${base}${url}`, {

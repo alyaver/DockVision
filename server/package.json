@@ -4,6 +4,9 @@
   "scripts": {
     "dev": "nodemon index.js",
     "start": "node index.js",
+    "start:cloud": "node cloud/index.js",
+    "preflight": "node execution/preflight.js",
+    "start:execution": "node execution/service.js",
     "test": "node --test test/*.test.js",
     "test:postgres": "node test/runPostgresIntegration.cjs"
   },

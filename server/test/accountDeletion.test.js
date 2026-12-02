@@ -3,6 +3,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
+const { createLocalAccountCleanup } = require("../execution/localAccountCleanup");
 const { createAccountDeletionService } = require("../lib/accountDeletion");
 
 function fakeDb(userId = 7, options = {}) {
@@ -50,13 +51,15 @@ test("account deletion waits for owned active runs and preserves other runs", as
   let status = "running";
   const service = createAccountDeletionService({
     db,
-    sharedRoot: root,
-    runs: {
-      listRuns: async () => [{ runId: "owned" }],
-      readRunForOwner: async () => ({ status }),
-      isTerminalStatus: (value) => value === "completed",
-      requestRunCancellationForOwner: async () => { status = "cancelled"; },
-    },
+    cleanupAccountRuns: createLocalAccountCleanup({
+      sharedRoot: root,
+      runs: {
+        listRuns: async () => [{ runId: "owned" }],
+        readRunForOwner: async () => ({ status }),
+        isTerminalStatus: (value) => value === "completed",
+        requestRunCancellationForOwner: async () => { status = "cancelled"; },
+      },
+    }),
   });
   await service.accept(7);
   const pending = await service.resume(7);
@@ -80,12 +83,14 @@ test("account deletion cleanup uses its configured shared root", async (t) => {
   const db = fakeDb();
   const service = createAccountDeletionService({
     db,
-    sharedRoot: root,
-    runs: {
-      listRuns: async () => [{ runId: "owned" }],
-      readRunForOwner: async () => ({ status: "completed" }),
-      isTerminalStatus: (value) => value === "completed",
-    },
+    cleanupAccountRuns: createLocalAccountCleanup({
+      sharedRoot: root,
+      runs: {
+        listRuns: async () => [{ runId: "owned" }],
+        readRunForOwner: async () => ({ status: "completed" }),
+        isTerminalStatus: (value) => value === "completed",
+      },
+    }),
   });
   await service.accept(7);
   const result = await service.resume(7);
@@ -99,11 +104,13 @@ test("account deletion records a transaction failure and succeeds on retry", asy
   const db = fakeDb(7, { connectFailures: 1 });
   const service = createAccountDeletionService({
     db,
-    sharedRoot: root,
-    runs: {
-      listRuns: async () => [],
-      isTerminalStatus: (value) => value === "completed",
-    },
+    cleanupAccountRuns: createLocalAccountCleanup({
+      sharedRoot: root,
+      runs: {
+        listRuns: async () => [],
+        isTerminalStatus: (value) => value === "completed",
+      },
+    }),
   });
 
   await service.accept(7);
@@ -114,4 +121,41 @@ test("account deletion records a transaction failure and succeeds on retry", asy
   const completed = await service.resume(7);
   assert.equal(completed.status, "completed");
   assert.equal(db.queries.filter(([sql]) => sql === "COMMIT").length, 1);
+});
+
+test("execution cleanup failure cannot complete database deletion and can be retried", async () => {
+  const db = fakeDb();
+  let fail = true;
+  const service = createAccountDeletionService({
+    db,
+    cleanupAccountRuns: async (userId) => {
+      assert.equal(userId, 7);
+      if (fail) throw new Error("Local cleanup unavailable");
+      return { remainingRunIds: [] };
+    },
+  });
+  await service.accept(7);
+  const result = await service.resume(7);
+  assert.equal(result.status, "failed");
+  assert.equal(db.queries.some(([sql]) => sql.includes("DELETE FROM users")), false);
+  fail = false;
+  assert.equal((await service.resume(7)).status, "completed");
+});
+
+test("an incomplete cleanup response cannot authorize account deletion", async () => {
+  const db = fakeDb();
+  const service = createAccountDeletionService({ db, cleanupAccountRuns: async () => ({ remainingRunIds: "" }) });
+  await service.accept(7);
+  assert.equal((await service.resume(7)).status, "failed");
+  assert.equal(db.queries.some(([sql]) => sql.includes("DELETE FROM users")), false);
+});
+
+test("local account cleanup rejects traversal before touching a run folder", async () => {
+  let reads = 0;
+  const cleanup = createLocalAccountCleanup({ runs: {
+    listRuns: async () => [{ runId: "../outside" }],
+    readRunForOwner: async () => { reads++; return { status: "completed" }; },
+  } });
+  await assert.rejects(cleanup(7), /Invalid run ID/);
+  assert.equal(reads, 0);
 });

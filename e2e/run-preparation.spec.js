@@ -300,6 +300,32 @@ test("backend-unavailable readiness is visible and blocks starting a run", async
   await expect(page.getByRole("button", { name: /Start Test Run/ })).toBeDisabled();
 });
 
+test("cloud execution is not connected rather than reporting Docker stopped", async ({ page }) => {
+  let connected = false;
+  for (const endpoint of ["/api/docker/ping", "/api/storage/space", "/api/windows-vm/status"]) {
+    await page.route(`**${endpoint}`, async (route) => {
+      await route.fulfill({
+        status: connected ? 200 : 503,
+        contentType: "application/json",
+        body: JSON.stringify(connected
+          ? { success: true, windowsVm: { status: "running" } }
+          : { success: false, code: "EXECUTION_NOT_CONFIGURED", message: "PC execution is not connected" }),
+      });
+    });
+  }
+  await page.goto("/dashboard");
+  await expect(page.getByText("PC execution is not connected in this staging release. No command was queued.", { exact: false })).toBeVisible();
+  await expect(page.getByText("Docker Desktop is not running.")).toHaveCount(0);
+  await expect(page.getByText("Docker availability").locator("..")).toContainText("Not connected");
+  await expect(page.getByText("Windows guest", { exact: true }).locator("..")).toContainText("Not connected");
+  await expect(page.getByRole("button", { name: /Start Test Run/ })).toBeDisabled();
+
+  connected = true;
+  await expect(page.getByText("Docker availability").locator("..")).toContainText("Ready", { timeout: 10000 });
+  await expect(page.getByRole("button", { name: /Start Test Run/ })).toBeEnabled();
+  await expect(page.locator(".readiness-alert")).toHaveCount(0);
+});
+
 test("Docker-unavailable readiness is visible and blocks starting a run", async ({ page }) => {
   // Set docker readiness to false
   await stubAuthenticatedDashboard(page, { readiness: { "/api/docker/ping": { success: false } } });

@@ -5,7 +5,6 @@ import "../confirmationPage.css";
 import { startTestRun } from "../lib/api";
 import { launchWhenReady } from "../lib/launchWhenReady.mjs";
 import {getExportDestination, saveExportDestination, rememberRunExport} from "../lib/exportDestination.mjs";
-import { config } from "dotenv";
 import RunInstructions from "../components/RunInstructions.jsx";
 
 /**
