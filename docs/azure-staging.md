@@ -127,6 +127,10 @@ After PR approval/merge, an authorized administrator must coordinate the identit
 and environment gates, confirm App Service Node 24 availability/runtime, preserve
 `SCM_DO_BUILD_DURING_DEPLOYMENT=true` and startup `node server/cloud/index.js`,
 and confirm all existing cloud application settings before enabling the variable.
+The fork's sign-in fixes require `sessions.is_persistent`. Verify that column exists
+in staging before deployment; if absent, an authorized database administrator must
+apply `server/db/migration-002-session-persistence.sql` separately. The workflow
+does not run this migration or replace the existing database with `schema.sql`.
 Leave `VITE_API_BASE_URL` unset during the frontend build. Do not save an Azure
 Deployment Center dialog that creates a second competing workflow.
 
