@@ -1,24 +1,14 @@
 const express = require("express");
-const fs = require("fs/promises");
-const path = require("path");
-const {
-  listRuns,
-  readRunForOwner,
-  requestRunCancellationForOwner,
-  requestRunCancellation2ForOwner,
-  resolveRunFilePathForOwner,
-  deleteCompletedRun,
-} = require("../lib/runStore");
 
 //creates authenticated owner-scoped run history routes including single-run deletion
 function createRunAccessRouter({
   requireAuthenticatedUser,
-  list = listRuns,
-  readOwned = readRunForOwner,
-  cancelOwned = requestRunCancellationForOwner,
-  cancelOwned2 = requestRunCancellation2ForOwner,
-  resolveOwnedFile = resolveRunFilePathForOwner,
-  deleteRun = deleteCompletedRun,
+  list,
+  readOwned,
+  cancelOwned,
+  cancelOwned2,
+  getArtifact,
+  deleteRun,
 } = {}) {
   if (typeof requireAuthenticatedUser !== "function") {
     throw new Error("Run access routes require authenticated-user middleware.");
@@ -26,33 +16,6 @@ function createRunAccessRouter({
 
   const router = express.Router();
   router.use("/api/runs", requireAuthenticatedUser);
-
-  // Converts the json's "name" field into a safe "name.json" filename so that
-  // it can be displayed clearly on the profile page's run artifacts sections.
-  function sanitizeDownloadName(value) {
-    const normalized = String(value || "")
-      .replace(/[\u0000-\u001f\u007f]/g, "")
-      .replace(/[<>:"/\\|?*]/g, "-")
-      .replace(/[. ]+$/g, "")
-      .trim()
-      .slice(0, 120);
-    const safeName = normalized || "uploaded-task-plan";
-    const reservedName = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(safeName)
-      ? `download-${safeName}`
-      : safeName;
-
-    return `${reservedName}.json`;
-  }
-
-  // Gets the "name" field from the task plan .json file
-  async function getTaskPlanDownloadName(filePath) {
-    try {
-      const parsed = JSON.parse((await fs.readFile(filePath, "utf8")).replace(/^\uFEFF/, ""));
-      return sanitizeDownloadName(parsed?.name);
-    } catch {
-      return "uploaded-task-plan.json";
-    }
-  }
 
   router.get("/api/runs", async (req, res) => {
     try {
@@ -141,7 +104,7 @@ function createRunAccessRouter({
       }
 
       //delegate lifecycle and artifact checks to the store after route-level ownership is established
-      const deletion = await deleteRun(req.params.runId, req.body?.confirmation);
+      const deletion = await deleteRun(req.params.runId, req.body?.confirmation, req.auth.userId);
       if (!deletion.deleted) {
         const status = deletion.reason === "CONFIRMATION_REQUIRED" ? 400 : 409;
         return res.status(status).json({
@@ -155,6 +118,9 @@ function createRunAccessRouter({
       return res.json({ success: true, ...deletion });
     } catch (error) {
       console.error("RUN DELETION SERVER ERROR:", error);
+      if (error.status === 404) {
+        return res.status(404).json({ success: false, message: "Run not found" });
+      }
       return res.status(500).json({
         success: false,
         message: "Failed to delete run history",
@@ -164,35 +130,18 @@ function createRunAccessRouter({
 
   router.get("/api/runs/:runId/files/*", async (req, res) => {
     try {
-      const filePath = await resolveOwnedFile(
+      const artifact = await getArtifact(
         req.params.runId,
         req.params[0] || "",
-        req.auth.userId
+        req.auth.userId,
+        { download: req.query.download === "1" }
       );
 
-      if (!filePath) {
+      if (!artifact) {
         return res.status(404).json({ success: false, message: "Run file not found" });
       }
 
-      // Responsible for downloading the task plan .json file from the profile page's run artifacts
-      // sections. This allows the user to download and reuse a previously used task plan.
-      const requestedPath = String(req.params[0] || "").replace(/\\/g, "/");
-      const isTaskPlan = ["uploaded-task-plan.json", "task-plan.json"].includes(
-        path.posix.basename(requestedPath)
-      );
-      if (req.query.download === "1" && isTaskPlan) {
-        const downloadName = await getTaskPlanDownloadName(filePath);
-        return res.download(filePath, downloadName, (sendError) => {
-          if (sendError && !res.headersSent) {
-            res.status(sendError.statusCode || 404).json({
-              success: false,
-              message: "Run file not found",
-            });
-          }
-        });
-      }
-
-      return res.sendFile(filePath, (sendError) => {
+      return artifact.send(res, (sendError) => {
         if (sendError && !res.headersSent) {
           res.status(sendError.statusCode || 404).json({
             success: false,

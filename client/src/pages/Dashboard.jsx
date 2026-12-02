@@ -165,6 +165,7 @@ const Dashboard = () => {
     // the guest on demand, but surfacing its state makes debugging much easier.
     windowsVmStatus: "unknown",
     windowsVmMessage: "",
+    executionNotConfigured: false,
     checking: true,
     lastChecked: null,
   });
@@ -337,33 +338,38 @@ const Dashboard = () => {
       let windowsVmStatus = "unknown";
       let windowsVmMessage = "";
 
+      // Cloud staging reports a disconnected execution service, not a stopped local Docker.
+      const [dockerData, storageData, windowsVmData] = await Promise.all(
+        [dockerRes, storageRes, windowsVmRes].map((response) => response.json().catch(() => ({})))
+      );
+      const executionNotConfigured = [dockerData, storageData, windowsVmData]
+        .some((data) => data?.code === "EXECUTION_NOT_CONFIGURED");
+
       if (healthRes.ok) {
         const healthData = await healthRes.json();
         backendStatus = Boolean(healthData.success);
       }
 
       if (dockerRes.ok) {
-        const dockerData = await dockerRes.json();
         dockerStatus = Boolean(dockerData.success);
       }
 
       if (storageRes.ok) {
-        const storageData = await storageRes.json();
         storageStatus = Boolean(storageData.success);
       }
 
       if (windowsVmRes.ok) {
-        const windowsVmData = await windowsVmRes.json();
         windowsVmStatus = windowsVmData.windowsVm?.status || "unknown";
         windowsVmMessage = windowsVmData.windowsVm?.message || "";
       }
 
       setReadiness({
-        docker: dockerStatus,
+        docker: dockerStatus && !executionNotConfigured,
         backend: backendStatus,
         storage: storageStatus,
         windowsVmStatus,
         windowsVmMessage,
+        executionNotConfigured,
         checking: false,
         lastChecked: new Date().toLocaleTimeString(),
       });
@@ -374,6 +380,7 @@ const Dashboard = () => {
         storage: true,
         windowsVmStatus: "unknown",
         windowsVmMessage: "",
+        executionNotConfigured: false,
         checking: false,
         lastChecked: new Date().toLocaleTimeString(),
       });
@@ -821,8 +828,11 @@ const Dashboard = () => {
             {!readiness.checking && !isSystemReady && (
               <div className="readiness-alert">
                 <strong>Start Run Disabled: </strong>
+                {readiness.executionNotConfigured &&
+                  "PC execution is not connected in this staging release. No command was queued."}
                 {!readiness.backend && "Backend is offline. "}
                 {readiness.backend &&
+                  !readiness.executionNotConfigured &&
                   !readiness.docker &&
                   "Docker Desktop is not running. "}
                 {readiness.backend &&
@@ -874,6 +884,8 @@ const Dashboard = () => {
                 >
                   {readiness.checking
                     ? "…"
+                    : readiness.executionNotConfigured
+                    ? "Not connected"
                     : readiness.docker
                     ? "Ready"
                     : "Unavailable"}
@@ -890,6 +902,8 @@ const Dashboard = () => {
                 >
                   {readiness.checking
                     ? "â€¦"
+                    : readiness.executionNotConfigured
+                    ? "Not connected"
                     : readiness.windowsVmStatus === "not-created"
                     ? "Not started"
                     : readiness.windowsVmStatus === "docker-error"

@@ -6,6 +6,7 @@ const path = require("node:path");
 const express = require("express");
 const cookieParser = require("cookie-parser");
 const accountDeletionRoutes = require("../../server/routes/AuthRoutes");
+const { createLocalAccountCleanup } = require("../../server/execution/localAccountCleanup");
 const { createAccountDeletionService } = require("../../server/lib/accountDeletion");
 
 async function startHttpServer(t, app) {
@@ -139,15 +140,17 @@ test("owned active run remains on disk while cancellation is pending", async (t)
   const cancellationRequests = [];
   const service = createAccountDeletionService({
     db,
-    sharedRoot: root,
-    runs: {
-      listRuns: async () => [{ runId: "owned-active" }],
-      readRunForOwner: async () => ({ runId: "owned-active", ownerUserId: 77, status: "running" }),
-      isTerminalStatus: (status) => status === "completed",
-      requestRunCancellationForOwner: async (runId, userId) => {
-        cancellationRequests.push({ runId, userId });
+    cleanupAccountRuns: createLocalAccountCleanup({
+      sharedRoot: root,
+      runs: {
+        listRuns: async () => [{ runId: "owned-active" }],
+        readRunForOwner: async () => ({ runId: "owned-active", ownerUserId: 77, status: "running" }),
+        isTerminalStatus: (status) => status === "completed",
+        requestRunCancellationForOwner: async (runId, userId) => {
+          cancellationRequests.push({ runId, userId });
+        },
       },
-    },
+    }),
   });
 
   await service.accept(77);
@@ -175,12 +178,14 @@ test("cleanup failure can resume while preserving foreign-owner and ownerless fi
   const db = createJobDb();
   const service = createAccountDeletionService({
     db,
-    sharedRoot: root,
-    runs: {
-      listRuns: async ({ ownerUserId }) =>
-        ownerUserId === 77 ? [{ runId: "owned-terminal" }] : [],
-      isTerminalStatus: (status) => status === "completed",
-    },
+    cleanupAccountRuns: createLocalAccountCleanup({
+      sharedRoot: root,
+      runs: {
+        listRuns: async ({ ownerUserId }) =>
+          ownerUserId === 77 ? [{ runId: "owned-terminal" }] : [],
+        isTerminalStatus: (status) => status === "completed",
+      },
+    }),
   });
 
   const originalRm = fs.rm;

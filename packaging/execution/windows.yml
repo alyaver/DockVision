@@ -1,0 +1,32 @@
+# Service-container view: bind sources belong to the Docker daemon host.
+# The installer must supply exact persistent sources and an explicit VM project.
+name: ${DOCKVISION_VM_PROJECT:?Explicit VM Compose project required}
+services:
+  windows:
+    image: ghcr.io/alyaver/dockvision-windows-base:0.1.0
+    pull_policy: always
+    container_name: windows
+    restart: always
+    ports:
+      - "8006:8006"
+      - "3389:3389/tcp"
+      - "3389:3389/udp"
+    environment:
+      VERSION: "10l"
+      RAM_SIZE: "4G"
+      CPU_CORES: "2"
+      DISK_SIZE: "64G"
+      KVM: "N"
+      NETWORK: "user"
+    volumes:
+      - type: bind
+        source: ${DOCKVISION_VM_STORAGE_SOURCE:?Explicit VM disk source required}
+        target: /storage
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${DOCKVISION_VM_SHARED_SOURCE:?Explicit shared source required}
+        target: /shared
+        bind:
+          create_host_path: false
+    stop_grace_period: 2m

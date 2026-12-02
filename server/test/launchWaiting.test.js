@@ -4,6 +4,27 @@ const assert = require("node:assert/strict");
 const load = () => import("../../client/src/lib/launchWhenReady.mjs");
 const notReady = (code) => Object.assign(new Error(code), { status: 409, code });
 
+test("launch API defaults to same-origin requests and surfaces unavailable execution", async (t) => {
+  const fs = require("node:fs/promises");
+  const path = require("node:path");
+  const source = await fs.readFile(path.resolve(__dirname, "../../client/src/lib/api.js"), "utf8");
+  // Node has no Vite import.meta.env; substitute only the build-provided environment.
+  const api = await import(`data:text/javascript;base64,${Buffer.from(source.replace("import.meta.env", "({})")).toString("base64")}`);
+  const requests = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    requests.push({ url, options });
+    return new Response(JSON.stringify({ code: "EXECUTION_NOT_CONFIGURED", message: "PC execution is not connected" }), {
+      status: 503, headers: { "Content-Type": "application/json" },
+    });
+  });
+  await assert.rejects(api.startTestRun({ executionMode: "custom" }), {
+    status: 503, code: "EXECUTION_NOT_CONFIGURED", message: "PC execution is not connected",
+  });
+  assert.equal(requests.length, 1);
+  assert.equal(requests[0].url, "/api/runs/start");
+  assert.equal(requests[0].options.credentials, "include");
+});
+
 test("confirmation waits through cold startup and delayed agent, then accepts once", async () => {
   const { launchWhenReady } = await load();
   let calls = 0;
@@ -44,7 +65,9 @@ test("readiness timeout is bounded and provides recovery instructions", async ()
 test("conflict, validation, startup failure and uncertain network failures are never retried", async () => {
   const { launchWhenReady } = await load();
   for (const error of [notReady("RUN_ACTIVE"), notReady("GUEST_START_FAILED"), notReady("GUEST_PREPARATION_FAILED"),
-    Object.assign(new Error("Invalid"), { status: 400 }), new TypeError("Failed to fetch")]) {
+    Object.assign(new Error("Invalid"), { status: 400 }),
+    Object.assign(new Error("PC execution is not connected"), { status: 503, code: "EXECUTION_NOT_CONFIGURED" }),
+    new TypeError("Failed to fetch")]) {
     let calls = 0;
     await assert.rejects(launchWhenReady({}, {
       launch: async () => { calls++; throw error; },

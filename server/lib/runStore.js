@@ -1,6 +1,5 @@
 const fs = require("fs/promises");
 const path = require("path");
-const { FaF } = require("react-icons/fa6");
 
 //define retention limits independently from ownership; callers must still supply a safe scope
 const CLEANUP_POLICY = {

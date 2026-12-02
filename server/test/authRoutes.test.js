@@ -136,7 +136,7 @@ async function startAuthApp(t, options = {}) {
   const app = express();
   app.use(express.json());
   app.use(cookieParser());
-  app.use("/api/auth", authRoutes(db));
+  app.use("/api/auth", authRoutes(db, { secureCookies: options.secureCookies }));
   app.use((error, req, res, next) => {
     if (res.headersSent) return next(error);
     return res.status(500).json({ message: "Internal test error" });
@@ -156,6 +156,29 @@ async function startAuthApp(t, options = {}) {
     },
   };
 }
+
+test("secure session cookies cover login, renewal, and logout without changing local defaults", async (t) => {
+  for (const secureCookies of [false, true]) {
+    const fixture = await startAuthApp(t, { secureCookies });
+    const login = await fetch(`${fixture.base()}/api/auth/login`, {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "test@example.com", password: PASSWORD }),
+    });
+    assert.equal(login.status, 200);
+    const cookie = login.headers.get("set-cookie");
+    assert.equal(/; Secure/.test(cookie), secureCookies);
+    assert.match(cookie, /HttpOnly/);
+    assert.match(cookie, /SameSite=Lax/);
+    const token = cookie.match(/session_token=([^;]+)/)[1];
+    fixture.addSession(token, Date.now() + 30 * 60 * 1000);
+    const renewed = await fetch(`${fixture.base()}/api/auth/me`, { headers: { Cookie: `session_token=${token}` } });
+    assert.equal(renewed.status, 200);
+    assert.equal(/; Secure/.test(renewed.headers.get("set-cookie")), secureCookies);
+    const logout = await fetch(`${fixture.base()}/api/auth/logout`, { method: "POST" });
+    assert.equal(logout.status, 204);
+    assert.equal(/; Secure/.test(logout.headers.get("set-cookie")), secureCookies);
+  }
+});
 
 test("registration normalizes input, creates a user, and establishes a session", async (t) => {
   const fixture = await startAuthApp(t);

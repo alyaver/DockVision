@@ -58,10 +58,10 @@ function isStrongPassword(value) {
 /**
  * Keep the browser cookie lifetime aligned with the server-side session window.
  */
-function setSessionCookie(res, sessionToken) {
+function setSessionCookie(res, sessionToken, secure = false) {
   res.cookie("session_token", sessionToken, {
     httpOnly: true,
-    secure: false,
+    secure,
     sameSite: "lax",
     maxAge: SESSION_COOKIE_MAX_AGE_MS,
   });
@@ -71,7 +71,7 @@ function setSessionCookie(res, sessionToken) {
  * Build the auth router against the shared database connection used by the
  * main backend entry point.
  */
-module.exports = function authRoutes(db, { deletionService } = {}) {
+module.exports = function authRoutes(db, { deletionService, secureCookies = false } = {}) {
   if (!db || typeof db.query !== "function") {
     throw new Error(
       "AuthRoutes requires a database pool/client object with a query() method."
@@ -119,7 +119,7 @@ module.exports = function authRoutes(db, { deletionService } = {}) {
       );
 
       if (sessionExtensionResult.rowCount > 0) {
-        setSessionCookie(res, token);
+        setSessionCookie(res, token, secureCookies);
       }
 
       // Read the current authenticated user after any cleanup or renewal.
@@ -240,7 +240,7 @@ module.exports = function authRoutes(db, { deletionService } = {}) {
         );
 
         await client.query("COMMIT");
-        setSessionCookie(res, sessionToken);
+        setSessionCookie(res, sessionToken, secureCookies);
         return res.status(201).json({ user });
       } catch (error) {
         await client.query("ROLLBACK").catch(() => {});
@@ -382,7 +382,7 @@ module.exports = function authRoutes(db, { deletionService } = {}) {
         [user.user_id, sessionToken]
       );
 
-      setSessionCookie(res, sessionToken);
+      setSessionCookie(res, sessionToken, secureCookies);
 
       return res.json({
         user: {
@@ -408,7 +408,7 @@ module.exports = function authRoutes(db, { deletionService } = {}) {
         await db.query("DELETE FROM sessions WHERE session_token = $1", [token]);
       }
 
-      res.clearCookie("session_token");
+      res.clearCookie("session_token", { httpOnly: true, secure: secureCookies, sameSite: "lax" });
       return res.status(204).send();
     } catch (error) {
       console.error("LOGOUT SERVER ERROR:", error);

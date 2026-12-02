@@ -1,0 +1,85 @@
+name: Validate and deploy Azure staging
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - run: npm test -w server
+      - run: npm run test:task-plan
+      - run: node --test e2e/DOCKV-335/account-deletion.test.js
+      - run: npx playwright install --with-deps chromium
+      - run: npx playwright test e2e/run-preparation.spec.js
+      - run: npm run build -w client
+        env:
+          VITE_API_BASE_URL: ''
+      - name: Prepare only allowlisted cloud sources and built assets
+        run: node packaging/cloud/package.cjs "$RUNNER_TEMP/cloud-source"
+      - name: Verify production dependency installation on Linux
+        run: |
+          cd "$RUNNER_TEMP/cloud-source"
+          npm ci --omit=dev
+          node -e "require('./server/cloud/app'); require('./server/cloud/config'); require('bcrypt'); require('pg')"
+      - name: Archive source without installed dependencies
+        run: |
+          python3 - <<'PY'
+          import os, pathlib, zipfile
+          root = pathlib.Path(os.environ['RUNNER_TEMP']) / 'cloud-source'
+          with zipfile.ZipFile('cloud-source.zip', 'w', zipfile.ZIP_DEFLATED) as archive:
+              for file in sorted(root.rglob('*')):
+                  relative = file.relative_to(root)
+                  if file.is_file() and 'node_modules' not in relative.parts:
+                      archive.write(file, relative.as_posix())
+          PY
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: cloud-source
+          path: cloud-source.zip
+          if-no-files-found: error
+          retention-days: 14
+
+  deploy:
+    needs: validate
+    if: >-
+      github.repository == 'alyaver/DockVision' &&
+      github.ref == 'refs/heads/main' &&
+      github.event_name != 'pull_request' &&
+      vars.AZURE_STAGING_DEPLOY_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment: azure-staging
+    concurrency:
+      group: azure-staging-deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5
+        with:
+          name: cloud-source
+      - uses: azure/login@8216e11d8cd9b42fe925c852af8e76311ff067ac # v2
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+      - uses: azure/webapps-deploy@b686016b4de8820a23519503685d8d03fbfa03a6 # v3
+        with:
+          app-name: dockvision-staging
+          package: cloud-source.zip

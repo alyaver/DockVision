@@ -1,0 +1,16 @@
+# Allowlist only executable service source and its dedicated dependency lock.
+**
+!server/
+!server/execution/
+!server/execution/*.js
+!server/lib/
+!server/lib/*.js
+!server/lib/test-script/
+!server/lib/test-script/*.js
+!packaging/
+!packaging/execution/
+!packaging/execution/Dockerfile
+!packaging/execution/package.json
+!packaging/execution/package-lock.json
+!packaging/execution/windows.yml
+!packaging/execution/smoke.cjs

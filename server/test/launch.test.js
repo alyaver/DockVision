@@ -4,6 +4,7 @@ const fs = require("node:fs/promises");
 const os = require("node:os");
 const path = require("node:path");
 const express = require("express");
+const { createLocalExecution } = require("../execution/localExecution");
 const { createLaunchStore } = require("../lib/launchStore");
 const { createLaunchService } = require("../lib/launchService");
 const { createRunLaunchRouter } = require("../routes/RunLaunchRoutes");
@@ -39,7 +40,8 @@ async function fixture(t, options = {}) {
     next();
   };
   const app = express();
-  app.use(createRunLaunchRouter({ launch: launchService, supervise, requireAuthenticatedUser }));
+  const execution = createLocalExecution({ admit: launchService, supervise });
+  app.use(createRunLaunchRouter({ launch: execution.launch, requireAuthenticatedUser }));
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, "127.0.0.1", () => resolve(listening));
   });

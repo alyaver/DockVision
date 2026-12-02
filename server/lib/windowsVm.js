@@ -8,10 +8,14 @@ const execFileAsync = promisify(execFile);
 // Centralize Docker Compose access for the Windows guest so the rest of the
 // backend can reason in terms of "status" and "ensure running" instead of
 // shell command details.
-const WINDOWS_VM_ROOT = path.resolve(__dirname, "..", "..", "WindowsVm");
-const WINDOWS_VM_COMPOSE_PATH = path.join(WINDOWS_VM_ROOT, "docker-compose.yml");
-const WINDOWS_VM_OS_ROOT = path.join(WINDOWS_VM_ROOT, "OS");
-const WINDOWS_VM_SHARED_ROOT = path.join(WINDOWS_VM_ROOT, "shared");
+const WINDOWS_VM_ROOT = path.resolve(process.env.DOCKVISION_VM_ROOT || path.resolve(__dirname, "..", "..", "WindowsVm"));
+// Resolve relative overrides from the VM directory, independent of the server cwd.
+const WINDOWS_VM_COMPOSE_PATH = path.resolve(
+  WINDOWS_VM_ROOT,
+  process.env.DOCKVISION_VM_COMPOSE_FILE || "docker-compose.yml"
+);
+const WINDOWS_VM_OS_ROOT = path.resolve(process.env.DOCKVISION_VM_OS_ROOT || path.join(WINDOWS_VM_ROOT, "OS"));
+const WINDOWS_VM_SHARED_ROOT = path.resolve(process.env.DOCKVISION_SHARED_ROOT || path.join(WINDOWS_VM_ROOT, "shared"));
 const WINDOWS_VM_RUNTIME_PATH = path.join(
   WINDOWS_VM_SHARED_ROOT,
   "dockvision-runtime.json"

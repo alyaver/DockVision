@@ -1,0 +1,9 @@
+{
+  "name": "dockvision-execution-runtime",
+  "version": "0.1.0",
+  "private": true,
+  "dependencies": {
+    "check-disk-space": "3.4.0",
+    "dotenv": "17.4.1"
+  }
+}

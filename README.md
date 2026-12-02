@@ -7,6 +7,14 @@ It is being developed as a senior capstone project with a focus on practical tes
 
 The current implementation provides a React frontend, an Express backend, and a root development workflow that allows the project to be launched from a single command.
 
+The backend now separates account/API composition from local VM execution while
+preserving the existing `npm run dev` workflow. See
+[Backend separation: stage 1](docs/backend-separation.md) for dependency ownership,
+the execution interface, and validation commands. Restricted cloud staging and its
+reviewed deployment workflow are documented in [Azure staging](docs/azure-staging.md).
+Device pairing and remote PC execution are not implemented; local execution remains
+separate from cloud hosting.
+
 
 ---
 
