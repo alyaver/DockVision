@@ -115,7 +115,7 @@ Cleanup rule:
 
 ---
 ## ERD
-<img width="1965" height="1468" alt="Project Atlas drawio" src="https://github.com/user-attachments/assets/bafc8bbf-7721-484b-a1de-d84597e4b8ca" />
+<img width="1412" height="1117" alt="ERD drawio" src="https://github.com/user-attachments/assets/9cee5083-97dc-48a3-8030-82427d97797d" />
 
 
 ## Screenshots
@@ -152,46 +152,51 @@ DockVision/
 
 
 ## Getting Started
----
 
+### Prerequisites
 
-Prerequisites
+Before setting up DockVision, make sure these tools are installed:
 
-
-Install the following before you start:
-
-
+- Git
 - Node.js
 - npm
+- PostgreSQL
 - Docker Desktop
 
+DockVision uses PostgreSQL to store user accounts, login sessions, password-reset records, and account-deletion jobs. Docker Desktop runs the Windows guest used for automated test sessions.
 
-PostgreSQL is required for authentication and session storage.
-Docker Desktop is required for Docker-backed run and Windows VM routes.
+---
 
+### 1. Clone the repository
 
-### 1. Install dependencies
+Clone the repository, then open the project folder:
 
+```powershell
+git clone https://github.com/alyaver/DockVision
+cd DockVision
+```
 
-From the repository root, install all workspace dependencies:
+---
 
+### 2. Install dependencies
+
+Install the dependencies for the project’s workspaces from the repository root:
 
 ```powershell
 npm install
 ```
 
+---
 
-### 2. Configure the server environment
+### 3. Configure the server environment
 
-
-Create a local server environment file from the example:
-
+Start by copying the example environment file:
 
 ```powershell
 Copy-Item server/.env.example server/.env
 ```
-Then open `server/.env` and set the database values for your local PostgreSQL instance:
 
+Open `server/.env` and enter the connection details for your local PostgreSQL database:
 
 ```env
 DB_HOST=localhost
@@ -200,161 +205,262 @@ DB_USER=postgres
 DB_PASSWORD=your_postgres_password
 DB_NAME=postgres
 ```
-To enable server-side forgot-password email, configure these values only in the
-untracked `server/.env` file or the deployment secret store:
+
+
+If you want password-reset emails to work, also configure these values in `server/.env` (or in your deployment’s secret store). Never commit real email credentials:
 
 ```env
 EMAIL_HOST=your_smtp_host
 EMAIL_PORT=587
 EMAIL_USER=approved_sending_account@example.com
 EMAIL_PASS=provider_app_password_or_smtp_secret
-CLIENT_URL=https://your-dockvision-application-origin
+CLIENT_URL=http://localhost:5173
 ```
 
-`EMAIL_PASS` is a credential and must never be committed, copied into browser
-code, returned by an API, or included in logs. `CLIENT_URL` must be a bare
-absolute `http` or `https` application origin (for example,
-`http://localhost:5173` during local development); do not include a path,
-query string, or fragment because the server appends the reset route.
 
-Forgot-password delivery is acknowledged only after the configured mail
-transport accepts the message. Missing configuration returns a service error,
-and database or transport failures return a non-confirming error without
-revealing account existence. If mail submission fails after a reset token is
-prepared, the server deletes that specific token by user and token hash before
-reporting the delivery failure. If that cleanup fails, the server reports a
-server error; retrying the request replaces any prior token for the account.
-
-#### Password-reset email operations and recovery
-
-The committed `server/.env.example` contains placeholders only. Keep the real
-SMTP host, sending-account address, application origin, and `EMAIL_PASS` in
-the ignored `server/.env` file for local development or in the deployment
-secret store. The owner of the sending account is responsible for approving
-its use, rotating or revoking its SMTP credential, and updating the secret
-store without committing the replacement value. Confirm the provider's host,
-port, authentication method, and TLS requirements with that owner before
-deployment. The current server enables implicit TLS when `EMAIL_PORT=465`; a
-provider using port `587` uses Nodemailer's STARTTLS negotiation.
-
-`CLIENT_URL` is the application origin shown in reset links. Use the deployed
-HTTPS origin outside local development, and use `http://localhost:5173` only
-when that is the local client origin. The server rejects a missing or malformed
-mail configuration before rate-limit storage, account lookup, token creation,
-or message submission.
-
-| Request outcome | HTTP response | Operational meaning |
-| --- | --- | --- |
-| Valid registered or unregistered address under normal service | `200` with the generic acknowledgement | Do not infer account existence from the response. Only an active registered account receives a message. |
-| Invalid email/body | `400` | Correct the request; no rate-limit row, reset token, or message is created. |
-| Distinct-address or repeated-address limit reached | `429` | Wait for the existing 15-minute window before retrying; the rejected request is not retained. |
-| Missing or invalid server mail configuration | `503` | Restore the server-only mail settings and restart/redeploy as required by the environment before retrying. |
-| Database failure or failed token-cleanup after transport rejection | `500` | Do not claim delivery. Investigate server diagnostics and database health before retrying. |
-| Mail transport rejection after token preparation | `502` | No delivery is confirmed. The server conditionally deletes the token created by that request using both user and token hash; retry only after the provider issue is resolved. |
-
-If the conditional cleanup after a transport rejection also fails, the token
-may remain until a later reset request replaces the account's prior token. Do
-not manually expose, reuse, or copy a raw reset token from server diagnostics;
-resolve the storage/provider issue and have the user request a fresh link.
-
-Before a release, perform one separately authorized controlled delivery check
-using a team-owned test inbox. Do not record that inbox address, credentials,
-or the issued reset token in committed files. Confirm that the request reaches
-the intended inbox, the link begins with the configured `CLIENT_URL` and uses
-`/set-new-password`, the message says it expires in one hour, the token resets
-the password once, and a second use is rejected. This check requires confirmed
-ownership of the sending account, credential, deployed origin, and test inbox;
-automated tests intentionally use a fake transport instead of sending mail.
+---
 
 
-### 3. Create the database tables
+### 4. Create the database tables
+
+Make sure the database named in `server/.env` exists, then apply DockVision’s schema. With the default settings shown above, run:
+
+```powershell
+psql -U postgres -d postgres -f server/db/schema.sql
+```
 
 
-Run the schema file against the same database you configured
+After applying the schema and starting the app, try registering or signing in with a test account to confirm the database connection works.
 
-The normal automated server tests do not write to this configured database. The
-PostgreSQL integration tests create a uniquely named temporary database, load
-the schema, run constraint and transaction checks, and drop that temporary
-database afterward. Run them explicitly only when PostgreSQL is available:
+The regular backend tests use isolated fixtures and do not write to your configured local database. The PostgreSQL integration tests are separate: they create a temporary database, apply the schema, run constraint and transaction checks, and remove the temporary database when finished. To run them with PostgreSQL available:
 
 ```powershell
 npm run test:postgres -w server
 ```
 
-The integration test reads the local `server/.env` connection settings but does
-not use `DB_NAME`; it connects to the PostgreSQL administrative database to
-create and remove its temporary test database.
+---
 
+### 5. Start Docker Desktop
 
+Open Docker Desktop and make sure its engine has started before using Windows guest or test-run features. You can check the connection with:
 
+```powershell
+docker ps
+```
 
-### 4. Start the development servers
+An empty container list is fine. If you see a daemon connection error, check that Docker Desktop is running before continuing.
 
+---
 
-From the repository root, run:
+### 6. Start DockVision
 
+From the repository root, start both development servers:
 
 ```powershell
 npm run dev
 ```
 
+By default, they run at:
 
-This starts:
-the frontend at `http://localhost:5173`
-the backend at `http://localhost:5000`
+- Frontend: `http://localhost:5173`
+- Backend: `http://localhost:5000`
 
+Open the frontend in your browser:
 
-If you are on Windows and want the client and server opened in separate terminal tabs, you can also use:
- 
+```text
+http://localhost:5173
+```
+
+To check the backend separately, visit:
+
+```text
+http://localhost:5000/api/health
+```
+
+The backend root address (`http://localhost:5000`) is not a webpage. If you open it directly, the following JSON response is expected:
+
+```json
+{
+  "success": false,
+  "message": "Route not found"
+}
+```
+
+On Windows, you can use the launch script instead if you prefer separate terminal tabs:
+
 ```powershell
 .\launch.ps1
 ```
 
+---
 
-### 5. Open the app
-
-
-
-
-Open `http://localhost:5173`
-In your browser.
+### 7. Set Up the Windows Guest
 
 
-If everything is running correctly:
+
+First, make sure Docker Desktop is running. Then, from the **DockVision repository root**, open a separate PowerShell terminal and run:
+
+```powershell
+docker compose -f WindowsVm/docker-compose.yml up
+```
+
+Docker will pull `ghcr.io/alyaver/dockvision-windows-base:0.1.0` if needed and start the Windows service in the background. The `pull_policy: always` setting tells Compose to check for the configured image when starting the service.
 
 
-the frontend should load at `http://localhost:5173`
-the backend health check should respond at `http://localhost:5000/api/health`
 
 
-### First-Run Notes
+**If startup reports that `/dev/kvm` is missing:** the Linux environment used by Docker Desktop may not have hardware acceleration available. This is a host setup issue, not a reason to reinstall the Windows guest. On Intel systems where nested KVM is supported but its module has not been loaded, the following command may initialize it:
+
+intel:
+```powershell
+docker run --rm --privileged --pid=host alpine nsenter -t 1 -m modprobe kvm_intel
+```
+AMD:
+```powershell
+docker run --rm --privileged --pid=host alpine nsenter -t 1 -m modprobe kvm_amd
+```
+
+**When you are done**, stop the VM gracefully with:
+
+```powershell
+docker compose -f WindowsVm/docker-compose.yml stop windows
+```
 
 
-- Start Docker Desktop before using test-run, container, or Windows VM routes.
-- The supported Windows VM service pulls the public, versioned
-  `ghcr.io/alyaver/dockvision-windows-base:0.1.0` image. On a new guest
-  installation, DockVision prepares Python, automation dependencies, and the guest
-  agent through the image's OEM setup hook. Do not manually run
-  `WindowsVm/shared/install-agent.bat` as part of normal setup.
-- Later VM starts reuse the single persisted `DockVisionAgent` scheduled task. A
-  run is accepted only after the agent publishes a fresh idle heartbeat; a running
-  container by itself is not considered ready.
-- `WindowsVm/OS` and `WindowsVm/shared` remain bind-mounted outside the image, so
-  image pulls and normal starts preserve the guest disk and run data. Pulling a
-  newer container image does not upgrade dependencies already installed inside an
-  existing `WindowsVm/OS` guest disk. Do not use
-  `docker compose down -v` or delete these directories as routine setup.
-- Maintainers build the published base image from `WindowsVm/Dockerfile.dockvision`;
-  normal users do not build that image as part of setup. To publish a version,
-  run the **Publish DockVision Windows Base Image** workflow in GitHub Actions and
-  enter the version without a leading `v` (for example, `0.1.0`). After the first
-  publication, set the `dockvision-windows-base` package visibility to public so
-  normal setup can pull it without registry credentials.
-- If registration or login fails on a new setup, make sure PostgreSQL is running and that `server/db/schema.sql` has been applied.
-- Forgot-password requests return a configuration error until valid server-only
-  `EMAIL_HOST`, `EMAIL_PORT`, `EMAIL_USER`, `EMAIL_PASS`, and `CLIENT_URL`
-  values are configured. The backend does not use browser-provided mail or
-  origin settings.
+---
+
+### 8. Check That Windows Is Ready
+
+After starting the Windows service, sign in to DockVision and open the Dashboard:
+
+```text
+http://localhost:5173/dashboard
+```
+
+Check the Windows guest status shown on the Dashboard. The guest is ready for a test only after the agent has finished preparing the environment and reported a fresh idle heartbeat. A running Docker container alone is not enough.
+
+The Dashboard should show readiness information like the example below:
+
+<img width="1032" height="561" alt="DockVision dashboard showing Windows guest readiness" src="https://github.com/user-attachments/assets/620209df-3c7b-4a9a-aaaf-9b630f49aa6b" />
+
+If the guest remains in a starting or preparing state, check the Windows container logs with the command in Step 7 before trying to launch a test.
+
+---
+
+### Persistent Storage Warning
+
+These directories are mounted from your project folder and hold data that survives normal container restarts and image updates:
+
+```text
+WindowsVm/OS
+WindowsVm/shared
+```
+
+`WindowsVm/OS` holds the Windows guest disk. `WindowsVm/shared` holds run details, task plans, logs, screenshots, artifacts, guest-preparation status, and agent heartbeat files.
+
+**Do not delete either directory during routine troubleshooting or cleanup.**
+
+
+Pulling a newer base image does **not** automatically update software already installed inside an existing Windows guest disk. Changes to that guest need to be handled as a separate, planned migration.
+
+---
+
+
+## Password-Reset Email Operations and Recovery
+
+The checked-in `server/.env.example` is only a template. Keep real SMTP settings, the sending address, the application URL, and `EMAIL_PASS` in the ignored `server/.env` file (or your deployment’s secret store).
+
+Before deploying email support, confirm the sending account is approved for use and check the provider’s server, port, authentication, and TLS requirements with its owner. That owner should also manage credential rotation and revocation. Never commit replacement credentials to the repository.
+
+For SMTP connections, port `465` uses implicit TLS:
+
+```text
+EMAIL_PORT=465
+```
+
+On port `587`, Nodemailer negotiates STARTTLS instead.
+
+`CLIENT_URL` sets the application origin used in password-reset links. Use the actual HTTPS address in a deployed environment; `http://localhost:5173` is only appropriate when the frontend is running there locally.
+
+If the email configuration is missing or invalid, the backend rejects the request before looking up accounts, storing rate-limit records, creating tokens, or sending email.
+
+### Password-Reset API Response Codes
+
+| Request outcome | HTTP response | Operational meaning |
+| --- | --- | --- |
+| Valid registered or unregistered address under normal service | `200` with a generic acknowledgement | Do not infer account existence from the response. Only an active registered account receives a message. |
+| Invalid email or request body | `400` | Correct the request. No rate-limit row, reset token, or email is created. |
+| Distinct-address or repeated-address limit reached | `429` | Wait for the current 15-minute rate-limit window before retrying. The rejected request is not retained. |
+| Missing or invalid server mail configuration | `503` | Restore the server-only mail settings and restart or redeploy the backend before retrying. |
+| Database failure or failed token cleanup after transport rejection | `500` | Do not claim delivery. Investigate backend diagnostics and PostgreSQL health before retrying. |
+| Mail transport rejection after token preparation | `502` | No delivery is confirmed. Resolve the mail-provider issue before retrying. |
+
+The backend confirms a password-reset request only after the configured mail transport accepts the message. Configuration, database, and delivery failures return errors without revealing whether an account exists.
+
+If email delivery fails after a reset token has been created, the backend tries to delete that specific token using the user ID and token hash. If that cleanup fails too, the token may remain until a later reset request replaces it. Never print, copy, or reuse raw reset tokens from server diagnostics.
+
+Before releasing, carry out one authorized end-to-end delivery check using a team-owned test inbox. Keep the inbox address, credentials, and reset token out of committed files.
+
+Confirm that:
+
+1. The request reaches the intended inbox.
+2. The link begins with the configured `CLIENT_URL`.
+3. The link uses the `/set-new-password` route.
+4. The message states that the link expires in one hour.
+5. The token resets the password once.
+6. A second use of the same token is rejected.
+
+Automated tests use a fake mail transport, so they do not send real emails.
+
+---
+
+## DockVision API Response Status Codes
+
+DockVision uses the HTTP status codes below across its API. If these meanings change, update the API contract and document the change so frontend and backend behavior stay consistent.
+
+| Status | Meaning in DockVision | Example |
+|---:|---|---|
+| `200 OK` | The request completed successfully. | Health checks, readiness checks, login, profile retrieval, run retrieval, successful cancellation status, password reset, and normal password-reset acknowledgement. |
+| `201 Created` | A new resource was created. | Successful account registration creates a user and a server-side session. |
+| `202 Accepted` | Work was accepted for asynchronous processing. | A run launch was admitted, a cancellation request is pending, or an account-deletion job is still processing. |
+| `204 No Content` | The request completed successfully and returns no response body. | Successful logout after clearing the browser cookie and server-side session. |
+| `400 Bad Request` | The submitted request is invalid. | Missing/invalid fields, invalid task plan, malformed JSON, invalid email, missing confirmation text, or invalid/expired reset token. |
+| `401 Unauthorized` | The request does not have a valid authenticated session or valid credentials. | Accessing protected routes while logged out, invalid login credentials, or an incorrect current password. |
+| `404 Not Found` | The API route or requested application resource does not exist. | Undefined backend route, missing profile, missing run, missing run file, or missing avatar. |
+| `409 Conflict` | The request conflicts with the current state of the system. | Duplicate email registration, duplicate profile email, active run, guest readiness conflict, or an attempt to delete a non-terminal run. |
+| `413 Content Too Large` | The submitted request body exceeds an allowed size limit. | A runner script or task-plan launch request exceeds the 10 MB launch-request limit. |
+| `423 Locked` | The account is temporarily locked or restricted. | Too many failed login attempts or an account-deletion-restricted account attempting to start a run. |
+| `429 Too Many Requests` | The request was rate limited. | Too many password-reset requests for an email address or IP address during the configured time window. |
+| `500 Internal Server Error` | An unexpected backend, database, storage, or server error occurred. | Unexpected run-admission failure, database failure, storage failure, or unhandled server error. |
+| `502 Bad Gateway` | The configured email provider rejected a password-reset email request. | SMTP transport failure after password-reset token preparation. |
+| `503 Service Unavailable` | A required service or server-side configuration is unavailable. | Password-reset email or account-deletion service is not configured, or the contact email service is unavailable. |
+
+### Test-Run Launch Response Rules
+
+These endpoints start test runs:
+
+```text
+POST /api/runs/start
+POST /api/runs/start2
+POST /api/docker/start-smoke
+```
+
+They follow this response contract:
+
+| Status | Meaning | Client behavior |
+|---:|---|---|
+| `202` | The run was admitted and published to shared run storage. | Navigate to the running-test page using the returned `runId`. |
+| `400` | The launch request failed validation or contains malformed JSON. | Display validation errors. Do not retry automatically. |
+| `401` | The user is not authenticated. | Return to the login flow. |
+| `409` | A guest-readiness or active-run conflict exists. | Retry only known readiness codes: `GUEST_STARTING`, `GUEST_NOT_READY`, `GUEST_PREPARING`, and `AGENT_NOT_READY`. |
+| `413` | The runner script or task-plan upload is too large. | Reduce the request payload before retrying. |
+| `500` | An unexpected run-admission or storage failure occurred. | Do not assume a run was accepted. Inspect run status and backend logs before retrying. |
+
+For the full rules covering launch admission, readiness, storage, and run ownership, see:
+
+```text
+docs/run-launch-contract.md
+```
 
 
 
