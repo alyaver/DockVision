@@ -438,13 +438,6 @@ The guest environment owns runtime setup. End users should not manually install 
 
 
 
-## What’s Coming
-- Sprint 5 (31 August - 13 September) - Prepare for testing/”Taskifying” script
-- Sprint 6 (14 September - 27 September)- “Taskifying” a script for users
-- Sprint 7 (28 September - 11 October) -  Finalize “Taskifying” a script for users
-  - Create a GUI layer that allows user to select a series of tasks to be performed, in a specific order. Then it generates the script + config file for the user to run
-- Sprint 8 (12 October - 25 October) - Improve UI for a better user experience
-- Sprint 9 (26 October - 9 November) - Project ready for deployment
 
 
 
