@@ -557,7 +557,7 @@ For questions or inquiries regarding the project, please contact one of the team
 | Raeshon Minifield  |raeminnifield@gmail.com       |
 | Anton Lyaver       |alyaver04@yahoo.com       |
 | Mike Normile       |       |
-| Johnathan Castaneda|       |
+| Johnathan Castaneda| castjohnathan03@gmail.com       |
 | Dann Manganti      |       |
 | Brendan Nichols    |spinfinity99@gmail.com       |
 | Caleb Lewis        |       |
