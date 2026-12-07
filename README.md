@@ -558,7 +558,7 @@ For questions or inquiries regarding the project, please contact one of the team
 | Anton Lyaver       |alyaver04@yahoo.com       |
 | Mike Normile       |       |
 | Johnathan Castaneda| castjohnathan03@gmail.com       |
-| Dann Manganti      |       |
+| Dann Manganti      | dannmanganti@gmail.com       |
 | Brendan Nichols    |spinfinity99@gmail.com       |
 | Caleb Lewis        |       |
 | Ashanti Momon      |momonashanti@gmail.com       |
