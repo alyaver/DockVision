@@ -1,11 +1,8 @@
 <img width="1668" height="1771" alt="IMG_2252" src="https://github.com/user-attachments/assets/12a6b253-ae46-408e-861f-abcc4af330e7" />
 
 
-DockVision is a local web-based launcher for automated test sessions.  
-It is being developed as a senior capstone project with a focus on practical test orchestration, container-backed execution, and a future VM-based workflow.
-
-
-The current implementation provides a React frontend, an Express backend, and a root development workflow that allows the project to be launched from a single command.
+DockVision is a local web application for configuring, launching, and monitoring automated tests in a Docker backed Windows virtual machine. Users can run built-in Notepad workflows or upload a Python or PowerShell runner with a JSON task plan, then review the run's progress, logs, screenshots, and results.
+We built DockVision as a senior capstone project to make Windows desktop testing easier to repeat and review from a browser.
 
 
 ---
@@ -24,30 +21,10 @@ The system is being built around the following architecture:
 1. **Frontend web application**
 2. **Local backend / launcher service**
 3. **Docker container execution layer**
-4. **Future guest agent inside the VM / guest environment**
+4. **Guest agent inside the VM / guest environment**
 
 
 This keeps the UI lightweight while allowing the backend to manage container and session orchestration in a controlled way.
-
-
----
-
-
-## Current Status
-
-
-At the current stage of development, the project includes:
-
-
-- a React + Vite frontend
-- an Express backend
-- a root-level development workflow using `npm run dev`
-- backend Docker connectivity
-- a working proof of concept for starting a smoke-test container
-- a Dashboard to Confirmation flow for starting test runs
-
-
-The long-term direction is to move from simple smoke-test launching toward a session-based workflow with status tracking and support for a Windows VM / guest-agent model.
 
 
 ---
@@ -116,6 +93,7 @@ Cleanup rule:
 ---
 ## ERD
 <img width="1412" height="1117" alt="ERD drawio" src="https://github.com/user-attachments/assets/9cee5083-97dc-48a3-8030-82427d97797d" />
+<p align="center">Entity Relationship Diagram of our DockVision appication.</p>
 
 
 ## Screenshots
@@ -123,17 +101,21 @@ Cleanup rule:
 
 ### About Page
 <img width="1796" height="1687" alt="About Page" src="https://github.com/user-attachments/assets/1fd97f5a-a853-4499-aadc-6f1e4a0284c8" />
+<p align="center">Introduces DockVision and explains the test workflow.</p>
 
 
 ### Dashboard
 <img width="1299" height="1921" alt="Dashboard" src="https://github.com/user-attachments/assets/714ab471-e736-4248-82d6-229b7fc4939b" />
+<p align="center">Shows system readiness and the controls for configuring a new test run.</p>
 
 
 ### Running Test Page
  <img width="876" height="1079" alt="running_test2" src="https://github.com/user-attachments/assets/d071d1f1-0f21-47f4-ada2-b259dbe4a869" />
+ <p align="center">Shows the status and progress of an active test run.</p>
 
 ### VM Screenshot of a test run
 <img width="1280" height="720" alt="notepadVM" src="https://github.com/user-attachments/assets/8901f3ba-397b-486b-805a-64507f25b437" />
+<p align="center">Shows Notepad inside the Windows guest during a test run.</p>
 
 
 
@@ -551,7 +533,13 @@ The guest environment owns runtime setup. End users should not manually install 
 
 
 ## Testing
-TBD
+| What to test | Command |
+| --- | --- |
+| Backend routes and run management | npm test -w server|
+| Task-plan validation | npm run test:task-plan |
+| VM agent lifecycle | npm run test:vm-agent |
+| Browser workflows | npm run test:e2e |
+| PostgreSQL integration | npm run test:postgres -w server |
 
 
 ## Deployment
