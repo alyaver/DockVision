@@ -559,11 +559,11 @@ For questions or inquiries regarding the project, please contact one of the team
 |--------------------|-------|
 | Raeshon Minifield  |raeminnifield@gmail.com       |
 | Anton Lyaver       |alyaver04@yahoo.com       |
-| Mike Normile       |       |
+| Mike Normile       |mnormile@csus.edu       |
 | Johnathan Castaneda| castjohnathan03@gmail.com       |
 | Dann Manganti      | dannmanganti@gmail.com       |
 | Brendan Nichols    |spinfinity99@gmail.com       |
-| Caleb Lewis        |       |
+| Caleb Lewis        |caleblewis2@csus.edu       |
 | Ashanti Momon      |momonashanti@gmail.com       |
 ## License
 Raeshon Minifield, Anton Lyaver, Mike Normile, Johnathan Castaneda, Dann Manganti, Brendan Nichols, Caleb Lewis, and Ashanti Momon maintain nominal ownership of the software, and the Product Owner will receive all specified documentation along with the software, including both source and executable code. Also, the CSUS Computer Science Department reserves the right to use the documentation and product as examples of student work.
