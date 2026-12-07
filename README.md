@@ -548,8 +548,6 @@ The guest environment owns runtime setup. End users should not manually install 
 TBD
 
 
-## Developer Instructions
-TBD
 
 ## Team Members & Contact Information
 For questions or inquiries regarding the project, please contact one of the team members listed below.
