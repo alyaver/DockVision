@@ -100,21 +100,22 @@ Cleanup rule:
 
 
 ### About Page
-<img width="1796" height="1687" alt="About Page" src="https://github.com/user-attachments/assets/1fd97f5a-a853-4499-aadc-6f1e4a0284c8" />
+<p align="center"><img width="778" height="842" alt="Screenshot 2026-12-06 204448" src="https://github.com/user-attachments/assets/7fa339b1-c4bd-4349-838b-fbde002b18a6" /></p>
 <p align="center">Introduces DockVision and explains the test workflow.</p>
 
-
 ### Dashboard
-<img width="1299" height="1921" alt="Dashboard" src="https://github.com/user-attachments/assets/714ab471-e736-4248-82d6-229b7fc4939b" />
-<p align="center">Shows system readiness and the controls for configuring a new test run.</p>
-
+<p align="center">
+  <img width="564" height="912" alt="Screenshot 2026-12-06 204408" src="https://github.com/user-attachments/assets/9f8abaac-0d68-4306-817d-e30c6d88a096" />
+  <img width="560" height="546" alt="Screenshot 2026-12-06 211048" src="https://github.com/user-attachments/assets/2b0662c8-d97d-4f03-a97c-3c7356597438" />
+</p>
+<p align="center">Shows system readiness, recent test run history, and the controls for configuring a new test run.</p>
 
 ### Running Test Page
- <img width="876" height="1079" alt="running_test2" src="https://github.com/user-attachments/assets/d071d1f1-0f21-47f4-ada2-b259dbe4a869" />
- <p align="center">Shows the status and progress of an active test run.</p>
+<p align="center"><img width="609" height="910" alt="Screenshot 2026-12-04 181502" src="https://github.com/user-attachments/assets/8aacd4f9-5597-47eb-af77-0ace432fad2e" /></p>
+<p align="center">Shows the status and progress of an active test run.</p>
 
 ### VM Screenshot of a test run
-<img width="1280" height="720" alt="notepadVM" src="https://github.com/user-attachments/assets/8901f3ba-397b-486b-805a-64507f25b437" />
+<p align="center"><img width="1280" height="720" alt="notepad-run-1796436851243-1272b7-iteration-1" src="https://github.com/user-attachments/assets/ab1f7770-c5df-4315-92a4-eb8bd0788e54" /></p>
 <p align="center">Shows Notepad inside the Windows guest during a test run.</p>
 
 
@@ -128,6 +129,7 @@ DockVision/
 ├── client/        # React + Vite frontend
 ├── server/        # Express backend / launcher service
 ├── WindowsVm/     # VM-related work and future guest-environment direction
+├── e2e/           # Automated Playwright end to end tests
 ├── package.json   # Root workspace scripts
 └── README.md
 ```
