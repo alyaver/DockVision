@@ -602,7 +602,7 @@ For questions or inquiries regarding the project, please contact one of the team
 |--------------------|-------|
 | Raeshon Minifield  |raeminnifield@gmail.com       |
 | Anton Lyaver       |alyaver04@yahoo.com       |
-| Mike Normile       |mnormile@csus.edu       |
+| Mike Normile       |mfnormile@gmail.com      |
 | Johnathan Castaneda| castjohnathan03@gmail.com       |
 | Dann Manganti      | dannmanganti@gmail.com       |
 | Brendan Nichols    |spinfinity99@gmail.com       |
