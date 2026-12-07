@@ -466,7 +466,7 @@ The Task Plan uses the `dockvision.user-task-plan.v1` schema. For example:
   "tasks": [
     { "id": "step-1", "action": "CLICK", "target": "editor", "button": "left", "clickCount": 1 },
     { "id": "step-2", "action": "TYPE", "text": "Hello from DockVision" },
-    { "id": "step-3", "action": "CLICK", "target": { "type": "windowPoint", "x": 110, "y": 84 }, "button": "left", "clickCount": 1 },
+    { "id": "step-3", "action": "CLICK", "target": { "type": "windowPoint", "x": 110, "y": 84 }, "button": "left", "clickCount": 1 }
   ]
 }
 ```
