@@ -561,7 +561,7 @@ For questions or inquiries regarding the project, please contact one of the team
 | Mike Normile       |       |
 | Johnathan Castaneda|       |
 | Dann Manganti      |       |
-| Brendan Nichols    |       |
+| Brendan Nichols    |spinfinity99@gmail.com       |
 | Caleb Lewis        |       |
 | Ashanti Momon      |momonashanti@gmail.com       |
 ## License
