@@ -548,7 +548,7 @@ The guest environment owns runtime setup. End users should not manually install 
 
 
 ## Deployment
-TBD
+DockVision is deployed on Microsoft Azure, with its PostgreSQL database hosted on Neon. Users access the platform through their browser, while automated tests run in a Windows virtual machine on their own PC.​
 
 
 
