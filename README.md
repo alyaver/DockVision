@@ -131,6 +131,8 @@ DockVision/
 ├── WindowsVm/     # VM-related work and future guest-environment direction
 ├── e2e/           # Automated Playwright end to end tests
 ├── package.json   # Root workspace scripts
+├── tests/         # Task-plan and VM agent tests
+├── docs/          # Project guides, testing notes, and example runners
 └── README.md
 ```
 
