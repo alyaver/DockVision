@@ -551,6 +551,18 @@ TBD
 ## Developer Instructions
 TBD
 
+## Team Members & Contact Information
+For questions or inquiries regarding the project, please contact one of the team members listed below.
 
+| Team Member        | Email |
+|--------------------|-------|
+| Raeshon Minifield  |       |
+| Anton Lyaver       |alyaver04@yahoo.com       |
+| Mike Normile       |       |
+| Johnathan Castaneda|       |
+| Dann Manganti      |       |
+| Brendan Nichols    |       |
+| Caleb Lewis        |       |
+| Ashanti Momon      |       |
 ## License
 Raeshon Minifield, Anton Lyaver, Mike Normile, Johnathan Castaneda, Dann Manganti, Brendan Nichols, Caleb Lewis, and Ashanti Momon maintain nominal ownership of the software, and the Product Owner will receive all specified documentation along with the software, including both source and executable code. Also, the CSUS Computer Science Department reserves the right to use the documentation and product as examples of student work.
