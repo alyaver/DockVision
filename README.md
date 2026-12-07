@@ -556,7 +556,7 @@ For questions or inquiries regarding the project, please contact one of the team
 
 | Team Member        | Email |
 |--------------------|-------|
-| Raeshon Minifield  |       |
+| Raeshon Minifield  |raeminnifield@gmail.com       |
 | Anton Lyaver       |alyaver04@yahoo.com       |
 | Mike Normile       |       |
 | Johnathan Castaneda|       |
